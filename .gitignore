@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+build/
+simulation/field200.pkl
+simulation/sim2_examples.json
+.DS_Store

@@ -1,0 +1,82 @@
+{
+ "n_per_class": 3000,
+ "params": 227,
+ "acc_full": 0.9913333333333333,
+ "acc_noload": 0.9175555555555556,
+ "acc_amp": 0.4588888888888889,
+ "cm_full": [
+  [
+   2973,
+   25,
+   2
+  ],
+  [
+   29,
+   2970,
+   1
+  ],
+  [
+   11,
+   10,
+   2979
+  ]
+ ],
+ "cm_noload": [
+  [
+   2845,
+   155,
+   0
+  ],
+  [
+   554,
+   2443,
+   3
+  ],
+  [
+   3,
+   27,
+   2970
+  ]
+ ],
+ "cm_amp": [
+  [
+   2517,
+   0,
+   483
+  ],
+  [
+   2541,
+   0,
+   459
+  ],
+  [
+   1387,
+   0,
+   1613
+  ]
+ ],
+ "rates_full": {
+  "recall_real": 0.991,
+  "false_alarm": 0.006666666666666667
+ },
+ "rates_noload": {
+  "recall_real": 0.9483333333333334,
+  "false_alarm": 0.09283333333333334
+ },
+ "rates_amp": {
+  "recall_real": 0.839,
+  "false_alarm": 0.6546666666666666
+ },
+ "features": [
+  "log V50 pair1-2",
+  "log V50 pair2-3",
+  "load-test ratio",
+  "3rd harmonic",
+  "5th harmonic",
+  "phase diff 12/23",
+  "log gradient ratio",
+  "50 Hz energy share",
+  "crest factor",
+  "DC offset"
+ ]
+}

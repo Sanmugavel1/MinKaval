@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MinKaval - Station Monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1d2430; --mute:#5d6878; --line:#d9dee6; --bg:#f4f6f9;
+          --safe:#1e8a4c; --ghost:#b7791f; --live:#c62828; --check:#5a6b85; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:12px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; font-weight:600; }
+  header .sub { color:var(--mute); font-size:13px; }
+  header .sp { flex:1; }
+  button { font:inherit; font-size:14px; padding:7px 13px; border:1px solid #b9c1cd; background:#fff; border-radius:6px; cursor:pointer; }
+  button:hover { background:#eef1f5; }
+  button.pri { background:#1d2430; color:#fff; border-color:#1d2430; }
+  button:disabled { opacity:.45; cursor:default; }
+  main { display:grid; grid-template-columns: 1.15fr 1fr; gap:16px; padding:16px 20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--mute); font-weight:600; text-transform:none; }
+  #banner { grid-column:1 / -1; display:flex; align-items:center; gap:18px; color:#fff; background:var(--check); border-radius:8px; padding:16px 22px; }
+  #banner .st { font-size:40px; font-weight:700; letter-spacing:1px; min-width:170px; }
+  #banner .msg { font-size:17px; }
+  #banner .when { margin-left:auto; font-size:13px; opacity:.9; text-align:right; }
+  #banner.SAFE { background:var(--safe); } #banner.GHOST { background:var(--ghost); }
+  #banner.LIVE { background:var(--live); animation:pulse 1s infinite; } #banner.OFF { background:#8a93a1; }
+  @keyframes pulse { 50% { filter:brightness(1.18); } }
+  table.kv { width:100%; border-collapse:collapse; font-size:15px; }
+  table.kv td { padding:6px 4px; border-bottom:1px solid #eef0f3; }
+  table.kv td:last-child { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  table.kv td.u { width:44px; color:var(--mute); font-weight:400; text-align:left; padding-left:6px; }
+  #chart { width:100%; height:230px; display:block; }
+  .legend { font-size:12px; color:var(--mute); margin-top:6px; }
+  .legend i { display:inline-block; width:14px; height:3px; vertical-align:middle; margin:0 4px 0 10px; }
+  #log { height:210px; overflow:auto; font-family:Consolas,monospace; font-size:12.5px; border:1px solid #eef0f3; padding:6px; background:#fbfcfd; }
+  #log div { padding:2px 0; border-bottom:1px dotted #e6e9ee; }
+  #log .LIVE { color:var(--live); font-weight:600; } #log .GHOST { color:var(--ghost); } #log .SAFE { color:var(--safe); }
+  .cmds { display:flex; flex-wrap:wrap; gap:8px; }
+  .note { font-size:12px; color:var(--mute); margin-top:8px; }
+  svg text { font-family:"Segoe UI",Arial,sans-serif; }
+  #demoTag { display:none; background:#fff3cd; color:#7a5a00; border:1px solid #e8d48a; padding:3px 8px; border-radius:4px; font-size:12px; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MinKaval - Station Monitor</h1>
+    <div class="sub">Flood-water live-voltage and ghost-voltage detection, LoRa link, miniature model</div>
+  </div>
+  <span id="demoTag">DEMO DATA - no hardware</span>
+  <div class="sp"></div>
+  <button id="btnConnect" class="pri">Connect station (USB)</button>
+  <button id="btnDemo">Demo data</button>
+  <button id="btnSound">Laptop alarm: off</button>
+  <button id="btnCsv">Download CSV</button>
+</header>
+
+<main>
+  <div id="banner" class="OFF">
+    <div class="st" id="stText">NO DATA</div>
+    <div class="msg" id="stMsg">Connect the station NodeMCU by USB (Chrome or Edge).</div>
+    <div class="when" id="stWhen"></div>
+  </div>
+
+  <div class="card">
+    <h2>Miniature model (live readings)</h2>
+    <svg id="model" viewBox="0 0 620 250" width="100%">
+      <rect x="10" y="110" width="600" height="120" rx="6" fill="#dceefb" stroke="#9cc3e0"/>
+      <text x="22" y="222" font-size="12" fill="#4b7aa0">flood water (tank)</text>
+      <rect x="40" y="40" width="70" height="95" rx="4" fill="#cfd5dd" stroke="#6b7685"/>
+      <text x="75" y="32" font-size="12" text-anchor="middle" fill="#3c4655">pillar box</text>
+      <path id="leak" d="M75 135 Q 90 160 100 175" stroke="#8a93a1" stroke-width="3" fill="none" stroke-dasharray="5 4"/>
+      <text x="108" y="188" font-size="11" fill="#6b7685" id="leakTxt">leak source</text>
+      <g id="rodS1"><rect x="200" y="70" width="8" height="125" fill="#8b949e"/><text x="204" y="60" font-size="13" text-anchor="middle" font-weight="600">S1</text></g>
+      <g id="rodS2"><rect x="350" y="70" width="8" height="125" fill="#8b949e"/><text x="354" y="60" font-size="13" text-anchor="middle" font-weight="600">S2</text></g>
+      <g><rect x="540" y="70" width="8" height="125" fill="#8b949e"/><text x="544" y="60" font-size="13" text-anchor="middle" font-weight="600">REF</text></g>
+      <text id="mS1" x="204" y="215" font-size="14" text-anchor="middle" font-weight="600">-</text>
+      <text id="mS2" x="354" y="215" font-size="14" text-anchor="middle" font-weight="600">-</text>
+      <text id="mStep" x="279" y="100" font-size="12" text-anchor="middle" fill="#3c4655">-</text>
+      <line x1="212" y1="106" x2="346" y2="106" stroke="#3c4655" marker-end="url(#a)" marker-start="url(#a)"/>
+      <defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3c4655"/></marker></defs>
+      <g transform="translate(450,10)"><rect width="60" height="40" fill="#fff" stroke="#6b7685"/><path d="M-4 0 L30 -14 L64 0" fill="none" stroke="#6b7685"/><text x="30" y="26" font-size="10" text-anchor="middle" fill="#6b7685">house</text></g>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>Readings (50 Hz component, mV rms)</h2>
+    <table class="kv">
+      <tr><td>S1 open (near pillar box)</td><td id="kV1">-</td><td class="u">mV</td></tr>
+      <tr><td>S2 open (farther)</td><td id="kV2">-</td><td class="u">mV</td></tr>
+      <tr><td>Step voltage S1 - S2</td><td id="kStep">-</td><td class="u">mV</td></tr>
+      <tr><td>S1 with 10 k load</td><td id="kV1L">-</td><td class="u">mV</td></tr>
+      <tr><td>Load ratio (loaded / open)</td><td id="kR">-</td><td class="u"></td></tr>
+      <tr><td>50 Hz share of S1 signal</td><td id="kPur">-</td><td class="u">%</td></tr>
+      <tr><td>Fault simulator at node</td><td id="kSrc">-</td><td class="u"></td></tr>
+      <tr><td>LoRa RSSI / SNR</td><td id="kLink">-</td><td class="u">dBm/dB</td></tr>
+      <tr><td>Packets lost</td><td id="kLoss">-</td><td class="u"></td></tr>
+      <tr><td>Node uptime</td><td id="kUp">-</td><td class="u">s</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Last 2 minutes</h2>
+    <canvas id="chart"></canvas>
+    <div class="legend"><i style="background:#c62828"></i>S1 <i style="background:#1f5fae"></i>S2 <i style="background:#8a93a1;height:1px"></i>SAFE limit</div>
+  </div>
+
+  <div class="card">
+    <h2>Commands to the node (sent by LoRa)</h2>
+    <div class="cmds">
+      <button data-cmd="FAULT:1">Fault ON</button>
+      <button data-cmd="FAULT:0">Fault OFF</button>
+      <button data-cmd="TEST">Run load test now</button>
+      <button data-cmd="MUTE:1">Mute siren</button>
+      <button data-cmd="MUTE:0">Unmute</button>
+      <button data-cmd="PING">Ping (node beeps)</button>
+    </div>
+    <div class="note">Load test: a real leak keeps most of its voltage under a 10 k load (ratio near 1). A ghost voltage from a high-impedance pickup collapses (ratio near 0).</div>
+    <h2 style="margin-top:14px">Event log</h2>
+    <div id="log"></div>
+  </div>
+</main>
+
+<script>
+let SAFE_MV = 5;   // the node sends its own limit in every packet
+const NODE = 1, OFFLINE_S = 10;
+const $ = id => document.getElementById(id);
+const rows = [], hist = [];
+let port = null, writer = null, lastSeq = null, lost = 0, got = 0, lastT = 0, lastState = null;
+let demo = null, sound = false, actx = null, osc = null;
+
+const MSG = {
+  SAFE:  "No dangerous voltage in the water.",
+  CHECK: "Voltage seen, load test unclear. Re-testing.",
+  GHOST: "Ghost voltage: reading collapses under load. Not a live leak. Inspect, no alarm.",
+  LIVE:  "LIVE LEAK near the pillar box. Keep people out of the water. Isolate the feeder."
+};
+
+function log(text, cls) {
+  const d = document.createElement("div");
+  d.className = cls || "";
+  d.textContent = new Date().toLocaleTimeString() + "  " + text;
+  $("log").prepend(d);
+}
+
+function setBanner(st, t) {
+  $("banner").className = st;
+  $("stText").textContent = st;
+  $("stMsg").textContent = MSG[st] || "";
+  $("stWhen").textContent = t ? "updated " + new Date(t).toLocaleTimeString() : "";
+}
+
+function colourFor(v) { return v < SAFE_MV ? "#1e8a4c" : v < 10 * SAFE_MV ? "#b7791f" : "#c62828"; }
+
+function onPacket(p) {
+  if (p.info) { log(p.info); return; }
+  if (p.err)  { log("Station error: " + p.err, "LIVE"); return; }
+  if (p.sent) { log("Sent " + p.sent); return; }
+  if (p.id !== NODE || p.st === undefined) return;
+  const now = Date.now();
+  if (lastSeq !== null && p.seq > lastSeq + 1) lost += p.seq - lastSeq - 1;
+  if (lastSeq !== null && p.seq < lastSeq) log("Node restarted");
+  lastSeq = p.seq; got++; lastT = now;
+  if (p.lim) SAFE_MV = p.lim;
+
+  const step = p.v1 - p.v2;
+  $("kV1").textContent = p.v1.toFixed(1);
+  $("kV2").textContent = p.v2.toFixed(1);
+  $("kStep").textContent = step.toFixed(1);
+  $("kV1L").textContent = p.v1l.toFixed(1);
+  $("kR").textContent = p.st === "SAFE" ? "not needed" : p.r.toFixed(2);
+  $("kPur").textContent = Math.round(p.pur * 100);
+  $("kSrc").textContent = p.src ? "ON" : "OFF";
+  $("kLink").textContent = (p.rssi ?? "-") + " / " + (p.snr ?? "-");
+  $("kLoss").textContent = lost + " of " + (got + lost);
+  $("kUp").textContent = p.up;
+  $("mS1").textContent = p.v1.toFixed(0) + " mV"; $("mS1").setAttribute("fill", colourFor(p.v1));
+  $("mS2").textContent = p.v2.toFixed(0) + " mV"; $("mS2").setAttribute("fill", colourFor(p.v2));
+  $("mStep").textContent = "step " + step.toFixed(0) + " mV";
+  $("leak").setAttribute("stroke", p.src ? "#c62828" : "#8a93a1");
+  $("leakTxt").textContent = p.src ? "leak source ON" : "leak source OFF";
+  setBanner(p.st, now);
+
+  if (p.st !== lastState) {
+    log(`${p.st}  S1 ${p.v1.toFixed(0)} mV, ratio ${p.r.toFixed(2)}`, p.st);
+    lastState = p.st;
+  }
+  alarm(p.st === "LIVE" && !p.mute);
+  hist.push({ t: now, v1: p.v1, v2: p.v2 });
+  while (hist.length && now - hist[0].t > 120000) hist.shift();
+  rows.push([new Date(now).toISOString(), p.seq, p.st, p.v1, p.v2, p.v1l, p.v2l, p.r, p.pur, p.src, p.rssi ?? "", p.snr ?? ""]);
+  draw();
+}
+
+function draw() {
+  const c = $("chart"), r = c.getBoundingClientRect();
+  c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio;
+  const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
+  const W = r.width, H = r.height, L = 44, B = 20, now = Date.now();
+  const max = Math.max(20, ...hist.map(h => Math.max(h.v1, h.v2))) * 1.15;
+  const x = t => L + (W - L - 6) * (1 - (now - t) / 120000);
+  const y = v => (H - B) - (H - B - 6) * v / max;
+  g.font = "11px Segoe UI, Arial"; g.fillStyle = "#5d6878"; g.strokeStyle = "#eef0f3";
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W, y(v)); g.stroke();
+    g.fillText(v.toFixed(0), 4, y(v) + 4);
+  }
+  g.fillText("-120 s", L, H - 4); g.fillText("now", W - 26, H - 4);
+  g.strokeStyle = "#8a93a1"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, y(SAFE_MV)); g.lineTo(W, y(SAFE_MV)); g.stroke(); g.setLineDash([]);
+  for (const [k, col] of [["v1", "#c62828"], ["v2", "#1f5fae"]]) {
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    hist.forEach((h, i) => i ? g.lineTo(x(h.t), y(h[k])) : g.moveTo(x(h.t), y(h[k])));
+    g.stroke();
+  }
+}
+
+function alarm(on) {
+  if (!sound) on = false;
+  if (on && !osc) {
+    actx = actx || new AudioContext();
+    osc = actx.createOscillator(); const gn = actx.createGain(); gn.gain.value = 0.08;
+    osc.type = "square"; osc.connect(gn).connect(actx.destination); osc.start();
+    osc._iv = setInterval(() => { osc.frequency.value = osc.frequency.value > 900 ? 700 : 1050; }, 350);
+  } else if (!on && osc) { clearInterval(osc._iv); osc.stop(); osc = null; }
+}
+
+setInterval(() => {
+  if (lastT && (Date.now() - lastT) / 1000 > OFFLINE_S && $("banner").className !== "OFF") {
+    $("banner").className = "OFF"; $("stText").textContent = "OFFLINE";
+    $("stMsg").textContent = "No packet from the node for " + OFFLINE_S + " s. Check node power and LoRa.";
+    log("Node offline", "LIVE"); alarm(false);
+  }
+  draw();
+}, 1000);
+
+async function send(cmd) {
+  const line = `CMD:${NODE}:${cmd}\n`;
+  if (demo) { demoCmd(cmd); log("Demo: " + cmd); return; }
+  if (!writer) { log("Not connected"); return; }
+  await writer.write(new TextEncoder().encode(line));
+}
+
+// The receiver (NodeMCU) has a CH340 USB chip. Offering only that chip stops the node being picked by mistake
+// (ttyUSB0 / ttyUSB1 can swap when the boards are re-plugged). Shift + click lists every port.
+const CH340 = 0x1a86;
+async function openPort(p) {
+  port = p;
+  let reader = null;
+  try {
+    await port.open({ baudRate: 115200 });
+    try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}   // NodeMCU: release reset
+    writer = port.writable.getWriter();
+    log("Station connected"); $("stMsg").textContent = "Station connected. Waiting for the node (ESP32) to send."; $("btnConnect").disabled = true;
+    reader = port.readable.getReader();
+    const dec = new TextDecoder();
+    let buf = "", warned = false;
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const s = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (s.startsWith("{")) { try { onPacket(JSON.parse(s)); } catch (e) {} }
+        else if (s.startsWith("MK,") && !warned) {
+          warned = true; log("Wrong board: this is the node (ESP32). Reload the page and choose the receiver (NodeMCU).", "LIVE");
+          $("stMsg").textContent = "Wrong board selected: this is the node, not the receiver. Reload and connect again.";
+        }
+      }
+    }
+  } catch (e) { log("Serial: " + e.message, "LIVE"); }
+  try { if (reader) reader.releaseLock(); } catch (e) {}
+  try { if (writer) writer.releaseLock(); } catch (e) {}
+  try { await port.close(); } catch (e) {}
+  writer = null; port = null; $("btnConnect").disabled = false;
+}
+
+$("btnConnect").onclick = async ev => {
+  if (!("serial" in navigator)) { alert("Web Serial needs Chrome or Edge on a laptop."); return; }
+  try {
+    const p = await navigator.serial.requestPort(ev.shiftKey ? {} : { filters: [{ usbVendorId: CH340 }] });
+    openPort(p);
+  } catch (e) { log("No port chosen. Is the NodeMCU plugged in?", "LIVE"); }
+};
+
+// Reconnect by itself after a page reload or after the receiver is re-plugged.
+async function autoConnect() {
+  if (port || !("serial" in navigator)) return;
+  const p = (await navigator.serial.getPorts()).find(q => q.getInfo().usbVendorId === CH340);
+  if (p && !port) openPort(p);
+}
+if ("serial" in navigator) { navigator.serial.addEventListener("connect", () => setTimeout(autoConnect, 1500)); autoConnect(); }
+
+$("btnSound").onclick = () => { sound = !sound; $("btnSound").textContent = "Laptop alarm: " + (sound ? "on" : "off"); if (!sound) alarm(false); else (actx = actx || new AudioContext()).resume(); };
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => send(b.dataset.cmd));
+
+$("btnCsv").onclick = () => {
+  const head = "time,seq,state,v1_mV,v2_mV,v1_loaded_mV,v2_loaded_mV,ratio,purity,fault_src,rssi,snr\n";
+  const blob = new Blob([head + rows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "minkaval_log_" + new Date().toISOString().slice(0, 19).replace(/:/g, "-") + ".csv"; a.click();
+};
+
+// ---- demo data: lets you rehearse the dashboard with no hardware ----
+let dm = { src: 1, ghost: 0, seq: 0, mute: 0 };
+function demoCmd(c) { if (c === "FAULT:1") dm.src = 1; if (c === "FAULT:0") dm.src = 0; if (c === "MUTE:1") dm.mute = 1; if (c === "MUTE:0") dm.mute = 0; if (c === "TEST") dm.ghost = 1 - dm.ghost; }
+$("btnDemo").onclick = () => {
+  if (demo) { clearInterval(demo); demo = null; $("demoTag").style.display = "none"; $("btnDemo").textContent = "Demo data"; return; }
+  $("demoTag").style.display = "inline"; $("btnDemo").textContent = "Stop demo";
+  log("Demo data started. 'Run load test now' toggles ghost case.");
+  demo = setInterval(() => {
+    const n = () => (Math.random() - .5);
+    let v1 = .6 + n(), v2 = .5 + n(), r = 1, st = "SAFE";
+    if (dm.src && !dm.ghost) { v1 = 84 + n() * 3; v2 = 35 + n() * 2; r = .82; st = "LIVE"; }
+    if (dm.ghost) { v1 = 60 + n() * 3; v2 = 12 + n(); r = .05; st = "GHOST"; }
+    onPacket({ id: 1, seq: dm.seq++, st, v1: Math.max(v1, 0), v2: Math.max(v2, 0), v1l: v1 * r, v2l: v2 * r, r, pur: st === "SAFE" ? .2 : .97, src: dm.src, mute: dm.mute, up: dm.seq * 2, rssi: -40 - Math.round(Math.random() * 6), snr: 9.5 });
+  }, 2000);
+};
+window.onresize = draw;
+</script>
+</body>
+</html>
