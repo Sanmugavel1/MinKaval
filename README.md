@@ -90,7 +90,7 @@ These results come from computer models, not from field measurements.
 
 ![False alarms with and without the load test](docs/images/sim_classifier.png)
 
-To run them (NumPy needed; the full set takes several minutes):
+To run them (NumPy needed; the full set took about 20 minutes on our laptop):
 
 ```bash
 cd simulation
