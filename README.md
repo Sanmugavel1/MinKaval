@@ -32,17 +32,7 @@ A meter can show a high "ghost" voltage that cannot drive a dangerous current. A
 - **Real leak:** much of the voltage stays, so the alarm sounds.
 - **Ghost voltage:** the voltage collapses, so there is no alarm.
 
-```mermaid
-flowchart LR
-    W[Probes in the water] --> M[ESP32 node<br/>50 Hz measurement]
-    M --> L{Load test<br/>ratio}
-    L -- "0.30 or more" --> A[LIVE<br/>siren + Tamil voice]
-    L -- "below 0.20" --> G[GHOST<br/>no alarm]
-    L -- "between" --> C[CHECK<br/>no alarm]
-    M -- LoRa 433 MHz --> R[NodeMCU receiver]
-    R -- USB --> D[Dashboard in the browser]
-    D -. commands .-> R -. LoRa .-> M
-```
+![How MinKaval decides: the node measures the water, applies a load, and raises the alarm only for a real leak](docs/images/how_it_works.png)
 
 | Sensing node | Receiver station |
 |---|---|
